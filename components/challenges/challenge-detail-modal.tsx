@@ -1,30 +1,28 @@
-import React, { useState, useEffect } from 'react';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { IconSymbol } from '@/components/ui/icon-symbol';
+import { Colors } from '@/constants/theme';
+import { useRewards } from '@/context/rewards-context';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import type { Challenge } from '@/types/challenge';
+import React, { useEffect, useState } from 'react';
 import {
+  Dimensions,
   Modal,
+  Pressable,
+  ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
-  Pressable,
-  Dimensions,
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
-  withSequence,
-  withRepeat,
-  interpolate,
-  runOnJS,
 } from 'react-native-reanimated';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { Colors } from '@/constants/theme';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import type { Challenge } from '@/types/challenge';
-import { RocketAnimation } from './rocket-animation';
 import { LevelUpAnimation } from './level-up-animation';
+import { RocketAnimation } from './rocket-animation';
 
 interface ChallengeDetailModalProps {
   challenge: Challenge;
@@ -33,7 +31,7 @@ interface ChallengeDetailModalProps {
   onUpdate: (challenge: Challenge) => void;
 }
 
-const { width } = Dimensions.get('window');
+const { width, height } = Dimensions.get('window');
 
 export function ChallengeDetailModal({
   challenge,
@@ -43,6 +41,7 @@ export function ChallengeDetailModal({
 }: ChallengeDetailModalProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
+  const { registerChallengeCompletion } = useRewards();
   
   const [localChallenge, setLocalChallenge] = useState(challenge);
   const [showRocket, setShowRocket] = useState(false);
@@ -93,6 +92,10 @@ export function ChallengeDetailModal({
       const updated = { ...localChallenge, completed: true };
       setLocalChallenge(updated);
       onUpdate(updated);
+      registerChallengeCompletion({
+        title: updated.title,
+        rewardLabel: updated.reward,
+      });
       // Auto-close modal after animation
       setTimeout(() => {
         onClose();
@@ -146,100 +149,149 @@ export function ChallengeDetailModal({
       animationType="none"
       onRequestClose={onClose}>
       <Pressable style={styles.overlay} onPress={onClose}>
-        <Animated.View style={[styles.modalContainer, animatedModalStyle]}>
+        <Animated.View
+          style={[
+            styles.modalContainer,
+            { maxHeight: height * 0.8 },
+            animatedModalStyle,
+          ]}>
           <Pressable onPress={(e) => e.stopPropagation()}>
             <ThemedView style={styles.modalContent}>
-              {/* Header */}
-              <View style={styles.header}>
-                <View style={styles.headerLeft}>
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      { backgroundColor: `${getProgressColor()}20` },
-                    ]}>
-                    <IconSymbol
-                      name={localChallenge.completed ? 'checkmark.circle.fill' : 'trophy.fill'}
-                      size={32}
-                      color={getProgressColor()}
-                    />
-                  </View>
-                  <View style={styles.headerText}>
-                    <ThemedText type="title" style={styles.modalTitle}>
-                      {localChallenge.title}
-                    </ThemedText>
-                    <ThemedText style={styles.modalDescription}>
-                      {localChallenge.description}
-                    </ThemedText>
-                  </View>
-                </View>
-                <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-                  <IconSymbol name="xmark.circle.fill" size={28} color={colors.icon} />
-                </TouchableOpacity>
-              </View>
-
-              {/* Progress Section */}
-              {localChallenge.joined ? (
-                <View style={styles.progressSection}>
-                  <View style={styles.progressHeader}>
-                    <ThemedText type="subtitle">Progress</ThemedText>
-                    <ThemedText style={styles.progressPercent}>
-                      {Math.round(progress)}%
-                    </ThemedText>
-                  </View>
-                  <View style={[styles.progressBar, { backgroundColor: `${getProgressColor()}20` }]}>
-                    <Animated.View
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.scrollContent}>
+                {/* Header */}
+                <View style={styles.header}>
+                  <View style={styles.headerLeft}>
+                    <View
                       style={[
-                        styles.progressFill,
-                        animatedProgressStyle,
-                        { backgroundColor: getProgressColor() },
-                      ]}
+                        styles.iconContainer,
+                        { backgroundColor: `${getProgressColor()}20` },
+                      ]}>
+                      <IconSymbol
+                        name={
+                          localChallenge.completed
+                            ? 'checkmark.circle.fill'
+                            : 'trophy.fill'
+                        }
+                        size={32}
+                        color={getProgressColor()}
+                      />
+                    </View>
+                    <View style={styles.headerText}>
+                      <ThemedText type="title" style={styles.modalTitle}>
+                        {localChallenge.title}
+                      </ThemedText>
+                      <ThemedText style={styles.modalDescription}>
+                        {localChallenge.description}
+                      </ThemedText>
+                    </View>
+                  </View>
+                  <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+                    <IconSymbol
+                      name="xmark.circle.fill"
+                      size={28}
+                      color={colors.icon}
                     />
-                  </View>
-                  <ThemedText style={styles.progressText}>
-                    {localChallenge.current} / {localChallenge.target} {localChallenge.unit}
-                  </ThemedText>
-
-                  {/* Progress Update Buttons */}
-                  <View style={styles.progressButtons}>
-                    <TouchableOpacity
-                      style={[styles.progressButton, { backgroundColor: colors.tint }]}
-                      onPress={() => handleProgressUpdate(localChallenge.target * 0.1)}>
-                      <ThemedText style={styles.progressButtonText}>+10%</ThemedText>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.progressButton, { backgroundColor: colors.tint }]}
-                      onPress={() => handleProgressUpdate(localChallenge.target * 0.25)}>
-                      <ThemedText style={styles.progressButtonText}>+25%</ThemedText>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.progressButton, { backgroundColor: colors.tint }]}
-                      onPress={() => handleProgressUpdate(localChallenge.target * 0.5)}>
-                      <ThemedText style={styles.progressButtonText}>+50%</ThemedText>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              ) : (
-                <View style={styles.joinSection}>
-                  <ThemedText style={styles.joinDescription}>
-                    Join this challenge to start tracking your progress and earn rewards!
-                  </ThemedText>
-                  <TouchableOpacity
-                    style={[styles.joinButton, { backgroundColor: colors.tint }]}
-                    onPress={handleJoin}>
-                    <ThemedText style={styles.joinButtonText}>Join Challenge</ThemedText>
                   </TouchableOpacity>
                 </View>
-              )}
 
-              {/* Reward Section */}
-              <View style={styles.rewardSection}>
-                <View style={styles.rewardContainer}>
-                  <IconSymbol name="star.fill" size={24} color="#FFD700" />
-                  <ThemedText style={styles.rewardText}>
-                    Reward: {localChallenge.reward}
-                  </ThemedText>
+                {/* Progress Section */}
+                {localChallenge.joined ? (
+                  <View style={styles.progressSection}>
+                    <View style={styles.progressHeader}>
+                      <ThemedText type="subtitle">Progress</ThemedText>
+                      <ThemedText style={styles.progressPercent}>
+                        {Math.round(progress)}%
+                      </ThemedText>
+                    </View>
+                    <View
+                      style={[
+                        styles.progressBar,
+                        { backgroundColor: `${getProgressColor()}20` },
+                      ]}>
+                      <Animated.View
+                        style={[
+                          styles.progressFill,
+                          animatedProgressStyle,
+                          { backgroundColor: getProgressColor() },
+                        ]}
+                      />
+                    </View>
+                    <ThemedText style={styles.progressText}>
+                      {localChallenge.current} / {localChallenge.target}{' '}
+                      {localChallenge.unit}
+                    </ThemedText>
+
+                    {/* Progress Update Buttons */}
+                    <View style={styles.progressButtons}>
+                      <TouchableOpacity
+                        style={[
+                          styles.progressButton,
+                          { backgroundColor: colors.tint },
+                        ]}
+                        onPress={() =>
+                          handleProgressUpdate(localChallenge.target * 0.1)
+                        }>
+                        <ThemedText style={styles.progressButtonText}>
+                          +10%
+                        </ThemedText>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[
+                          styles.progressButton,
+                          { backgroundColor: colors.tint },
+                        ]}
+                        onPress={() =>
+                          handleProgressUpdate(localChallenge.target * 0.25)
+                        }>
+                        <ThemedText style={styles.progressButtonText}>
+                          +25%
+                        </ThemedText>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[
+                          styles.progressButton,
+                          { backgroundColor: colors.tint },
+                        ]}
+                        onPress={() =>
+                          handleProgressUpdate(localChallenge.target * 0.5)
+                        }>
+                        <ThemedText style={styles.progressButtonText}>
+                          +50%
+                        </ThemedText>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ) : (
+                  <View style={styles.joinSection}>
+                    <ThemedText style={styles.joinDescription}>
+                      Join this challenge to start tracking your progress and earn
+                      rewards!
+                    </ThemedText>
+                    <TouchableOpacity
+                      style={[
+                        styles.joinButton,
+                        { backgroundColor: colors.tint },
+                      ]}
+                      onPress={handleJoin}>
+                      <ThemedText style={styles.joinButtonText}>
+                        Join Challenge
+                      </ThemedText>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                {/* Reward Section */}
+                <View style={styles.rewardSection}>
+                  <View style={styles.rewardContainer}>
+                    <IconSymbol name="star.fill" size={24} color="#FFD700" />
+                    <ThemedText style={styles.rewardText}>
+                      Reward: {localChallenge.reward}
+                    </ThemedText>
+                  </View>
                 </View>
-              </View>
+              </ScrollView>
             </ThemedView>
           </Pressable>
         </Animated.View>
@@ -273,6 +325,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 12,
     elevation: 8,
+  },
+  scrollContent: {
+    paddingBottom: 8,
   },
   header: {
     flexDirection: 'row',
